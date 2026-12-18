@@ -13,7 +13,34 @@ import SwiftUtils
 public enum SharedStore {
     @MainActor public static let userDefaults = UserDefaults(suiteName: Self.appGroupKey)!
     public static let bundleName = "DevEn3.azooKey.keyboard"
-    public static let appGroupKey = "group.com.azooKey.keyboard"
+    private static let defaultAppGroupKey = "group.com.azooKey.keyboard"
+    /// App Groupの識別子。
+    /// AltStoreなどで再署名すると、App Groupの名前の末尾にTeam IDが付くことがある。
+    /// そのため、実際に署名されたプロビジョニングプロファイルから、使える名前を読み取る。
+    /// 読み取れなければ、元の名前を使う。
+    public static let appGroupKey: String = resolveAppGroupKey()
+
+    private static func resolveAppGroupKey() -> String {
+        guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
+              let data = FileManager.default.contents(atPath: path),
+              // プロファイルはバイナリ(CMS)の中にXMLのplistが入っている。そのplist部分だけを取り出す。
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8)),
+              start.lowerBound < end.upperBound,
+              let plist = try? PropertyListSerialization.propertyList(
+                from: data.subdata(in: start.lowerBound ..< end.upperBound),
+                options: [],
+                format: nil
+              ) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any],
+              let groups = entitlements["com.apple.security.application-groups"] as? [String]
+        else {
+            return defaultAppGroupKey
+        }
+        return groups.first { $0 == defaultAppGroupKey }
+            ?? groups.first { $0.hasPrefix(defaultAppGroupKey) }
+            ?? defaultAppGroupKey
+    }
 
     private static var appVersionString: String? {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
