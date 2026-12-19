@@ -29,7 +29,7 @@ public enum SharedStore {
               start.lowerBound < end.upperBound,
               let plist = try? PropertyListSerialization.propertyList(
                 from: data.subdata(in: start.lowerBound ..< end.upperBound),
-                options: [],
+                options: 0,
                 format: nil
               ) as? [String: Any],
               let entitlements = plist["Entitlements"] as? [String: Any],
