@@ -34,6 +34,20 @@ jobs:
                      -derivedDataPath build \
                      CODE_SIGNING_ALLOWED=NO
 
+      - name: Ad-hoc sign with entitlements
+        # 署名なしだと、App Groupなどの権限情報(entitlements)がバイナリに入らない。
+        # AltStoreはそれを見てApp Groupを用意するので、仮署名で埋め込む。
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          echo "app: $APP"
+          find "$APP" -name "*.appex" | while read -r APPEX; do
+            echo "sign appex: $APPEX"
+            codesign --force --sign - --entitlements Keyboard/Keyboard.entitlements "$APPEX"
+          done
+          codesign --force --sign - --entitlements MainApp/azooKey.entitlements "$APP"
+          echo "--- app entitlements ---"
+          codesign -d --entitlements :- "$APP" || true
+
       - name: Package IPA
         run: |
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
